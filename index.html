@@ -1,0 +1,924 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b6bcb">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Rilievo">
+<title>Rilievo fessurativo</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<script src="jszip.min.js" defer></script>
+<style>
+:root{
+  --bg:#eef0f3; --card:#ffffff; --ink:#15181d; --ink2:#5b636e;
+  --line:#d9dde3; --acc:#0b6bcb; --acc2:#00b4d8; --ok:#17864a;
+  --warn:#b45309; --danger:#b42318; --grid:#00d2ff;
+  --r:14px; --sh:0 1px 2px rgba(15,20,30,.06),0 4px 14px rgba(15,20,30,.06);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{
+  background:var(--bg);color:var(--ink);
+  font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  padding-bottom:env(safe-area-inset-bottom);
+  overscroll-behavior-y:contain;
+}
+button,input,select,textarea{font:inherit;color:inherit}
+header{
+  position:sticky;top:0;z-index:40;background:#fff;border-bottom:1px solid var(--line);
+  padding:calc(10px + env(safe-area-inset-top)) 14px 10px;display:flex;align-items:center;gap:10px;
+}
+header .ttl{font-weight:700;font-size:17px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+header .sub{font-weight:400;font-size:13px;color:var(--ink2);display:block}
+.iconbtn{
+  background:#f1f3f6;border:1px solid var(--line);border-radius:11px;
+  width:42px;height:42px;display:flex;align-items:center;justify-content:center;
+  font-size:20px;line-height:1;flex:0 0 auto
+}
+main{padding:14px 14px 90px;max-width:760px;margin:0 auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--sh);padding:14px;margin-bottom:12px}
+.card h2{margin:0 0 8px;font-size:16px}
+.muted{color:var(--ink2);font-size:14px}
+.btn{
+  display:flex;align-items:center;justify-content:center;gap:8px;width:100%;
+  min-height:52px;border-radius:13px;border:1px solid transparent;background:var(--acc);color:#fff;
+  font-weight:650;font-size:16px;padding:0 16px;margin-top:10px;cursor:pointer
+}
+.btn.sec{background:#f1f3f6;color:var(--ink);border-color:var(--line)}
+.btn.ghost{background:transparent;color:var(--acc);border-color:transparent;min-height:44px}
+.btn.danger{background:#fff;color:var(--danger);border-color:#f3c9c4}
+.btn.dangerfull{background:var(--danger);color:#fff}
+.btn:active{filter:brightness(.95)}
+.btn[disabled]{opacity:.5}
+.row{display:flex;gap:10px}
+.row>*{flex:1}
+label.fld{display:block;margin:10px 0 0}
+label.fld span{display:block;font-size:13px;color:var(--ink2);margin-bottom:4px}
+input[type=text],textarea,select{
+  width:100%;background:#fff;border:1px solid var(--line);border-radius:11px;padding:12px;min-height:48px
+}
+textarea{min-height:76px;resize:vertical}
+input[type=range]{width:100%}
+.opera{display:flex;gap:12px;align-items:center;padding:12px;background:#fff;border:1px solid var(--line);border-radius:var(--r);margin-bottom:10px;box-shadow:var(--sh)}
+.opera .th{width:62px;height:62px;border-radius:10px;background:#e7eaee;flex:0 0 auto;object-fit:cover}
+.opera .nm{font-weight:650}
+.sig{display:inline-block;background:#e8f1fd;color:var(--acc);border-radius:7px;padding:1px 7px;font-weight:700;font-size:13px;margin-right:6px}
+.badge{display:inline-block;background:#eef0f3;border-radius:999px;padding:2px 9px;font-size:12px;color:var(--ink2)}
+.badge.warnb{background:#fdf1e3;color:var(--warn)}
+.badge.okb{background:#e6f5ec;color:var(--ok)}
+
+.stage{position:relative;width:100%;background:#20242b;border-radius:12px;overflow:hidden;touch-action:manipulation}
+.stage img{display:block;width:100%;height:auto}
+.cells{position:absolute;inset:0}
+.cell{position:absolute;border:1.5px solid var(--grid);display:flex;align-items:center;justify-content:center;flex-direction:column;gap:2px}
+.cell .lab{background:rgba(0,0,0,.6);color:#fff;font-weight:700;font-size:12px;padding:2px 6px;border-radius:6px;pointer-events:none}
+.cell .cnt{background:var(--ok);color:#fff;font-weight:700;font-size:11px;padding:1px 6px;border-radius:999px;pointer-events:none}
+.cell.has{background:rgba(0,210,255,.16)}
+.cell:active{background:rgba(255,255,255,.3)}
+.frame{position:absolute;border:3px solid var(--grid);pointer-events:none}
+
+.sheet{position:fixed;inset:0;z-index:60;background:rgba(10,14,20,.45);display:flex;align-items:flex-end}
+.sheet .inner{background:#fff;width:100%;max-width:760px;margin:0 auto;max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:16px 14px calc(18px + env(safe-area-inset-bottom))}
+.sheet h3{margin:0 0 2px;font-size:18px}
+.thumbs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.thumb{position:relative;aspect-ratio:1;border-radius:10px;overflow:hidden;background:#e7eaee;border:1px solid var(--line)}
+.thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.thumb .x{position:absolute;top:4px;right:4px;background:rgba(0,0,0,.6);color:#fff;border:0;border-radius:999px;width:26px;height:26px;font-size:15px;line-height:1}
+.thumb .pend{position:absolute;left:4px;bottom:4px;background:var(--warn);color:#fff;font-size:10px;padding:1px 5px;border-radius:5px}
+
+.cam{position:fixed;inset:0;z-index:80;background:#000;display:flex;flex-direction:column}
+.cam video{flex:1;width:100%;object-fit:cover;background:#000}
+.cam .top{position:absolute;top:0;left:0;right:0;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;display:flex;align-items:center;gap:10px;background:linear-gradient(rgba(0,0,0,.65),transparent);color:#fff}
+.cam .top .rq{background:#00d2ff;color:#04202a;font-weight:800;border-radius:8px;padding:3px 10px;font-size:15px}
+.cam .top .nm{font-size:13px;opacity:.85;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cam .close{background:rgba(255,255,255,.18);border:0;color:#fff;width:40px;height:40px;border-radius:999px;font-size:19px}
+.cam .bot{position:absolute;left:0;right:0;bottom:0;padding:14px 14px calc(18px + env(safe-area-inset-bottom));background:linear-gradient(transparent,rgba(0,0,0,.72));display:flex;align-items:center;gap:14px}
+.cam .shut{width:76px;height:76px;border-radius:999px;background:#fff;border:5px solid rgba(255,255,255,.45);margin:0 auto;flex:0 0 auto}
+.cam .shut:active{transform:scale(.94)}
+.cam .side{width:58px;flex:0 0 auto;display:flex;flex-direction:column;align-items:center;gap:4px;color:#fff;font-size:11px}
+.cam .side img{width:48px;height:48px;object-fit:cover;border-radius:9px;border:2px solid rgba(255,255,255,.7)}
+.cam .cnt2{background:rgba(0,0,0,.55);border-radius:999px;padding:2px 9px;font-size:12px;color:#fff}
+.cam .msg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:28px;color:#fff;text-align:center;font-size:15px;line-height:1.5}
+.sw{display:flex;align-items:center;gap:8px;color:#fff;font-size:12px}
+.sw input{width:20px;height:20px}
+.viewer{position:fixed;inset:0;z-index:70;background:#0c0f13;display:flex;flex-direction:column}
+.vtop{display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 12px 10px;color:#fff}
+.vnm{flex:1;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vtop .close{background:rgba(255,255,255,.16);border:0;color:#fff;width:40px;height:40px;border-radius:999px;font-size:17px}
+.vwrap{flex:1;overflow:auto;display:flex;align-items:center;justify-content:center}
+.vwrap img{width:100%;height:100%;max-width:100%;object-fit:contain;display:block}
+.vbot{padding:10px 14px calc(14px + env(safe-area-inset-bottom))}
+.hidden{display:none !important}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:96px;z-index:90;display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none}
+#toast div{background:#15181d;color:#fff;padding:10px 16px;border-radius:999px;font-size:14px;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+.bar{position:fixed;left:0;right:0;bottom:0;z-index:50;background:#fff;border-top:1px solid var(--line);padding:10px 14px calc(10px + env(safe-area-inset-bottom));display:flex;gap:10px}
+.bar .btn{margin-top:0}
+.empty{text-align:center;color:var(--ink2);padding:30px 10px}
+.empty .big{font-size:40px;margin-bottom:6px}
+hr.sep{border:0;border-top:1px solid var(--line);margin:14px 0}
+.kv{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px}
+.kv:last-child{border-bottom:0}
+.kv b{font-weight:650}
+.spin{width:18px;height:18px;border:2px solid rgba(255,255,255,.4);border-top-color:#fff;border-radius:50%;animation:sp .7s linear infinite;display:inline-block}
+@keyframes sp{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="toast"></div>
+<input type="file" id="pick" accept="image/*" class="hidden">
+<input type="file" id="pickcam" accept="image/*" capture="environment" class="hidden">
+<input type="file" id="pickmulti" accept="image/*" multiple class="hidden">
+<script>
+"use strict";
+/* ============ utilità ============ */
+const $ = s => document.querySelector(s);
+const APP = $('#app');
+const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+function itDate(ts){ const d = new Date(ts); const p = n => String(n).padStart(2,'0');
+  return p(d.getDate())+'/'+p(d.getMonth()+1)+'/'+d.getFullYear(); }
+function itDateTime(ts){ const d = new Date(ts); const p = n => String(n).padStart(2,'0');
+  return itDate(ts)+' '+p(d.getHours())+'.'+p(d.getMinutes()); }
+function toast(msg, ms){ const t = document.createElement('div'); t.textContent = msg;
+  $('#toast').appendChild(t); setTimeout(()=>t.remove(), ms || 2600); }
+
+/* ============ archivio locale (IndexedDB) ============ */
+const IDB = (() => {
+  let p = null;
+  function open(){
+    if (p) return p;
+    p = new Promise((res, rej) => {
+      const r = indexedDB.open('rilievo_v1', 1);
+      r.onupgradeneeded = () => { const d = r.result;
+        if (!d.objectStoreNames.contains('kv')) d.createObjectStore('kv');
+        if (!d.objectStoreNames.contains('blobs')) d.createObjectStore('blobs'); };
+      r.onsuccess = () => res(r.result);
+      r.onerror = () => rej(r.error);
+    });
+    return p;
+  }
+  async function tx(store, mode, fn){
+    const d = await open();
+    return new Promise((res, rej) => {
+      const t = d.transaction(store, mode); const s = t.objectStore(store);
+      const q = fn(s); t.oncomplete = () => res(q && q.result); t.onerror = () => rej(t.error);
+    });
+  }
+  return {
+    get: (st, k) => tx(st, 'readonly', s => s.get(k)),
+    put: (st, k, v) => tx(st, 'readwrite', s => s.put(v, k)),
+    del: (st, k) => tx(st, 'readwrite', s => s.delete(k))
+  };
+})();
+
+/* ============ stato ============ */
+let opere = [];
+let foto = [];
+let view = { name: 'home' };
+let cloud = { db: null, assets: null, downloads: null, ready: false };
+const urlCache = new Map();
+
+async function saveLocal(){
+  try { await IDB.put('kv', 'opere', opere); await IDB.put('kv', 'foto', foto); }
+  catch(e){ console.warn('salvataggio locale', e); }
+}
+async function loadLocal(){
+  try {
+    opere = (await IDB.get('kv', 'opere')) || [];
+    foto  = (await IDB.get('kv', 'foto'))  || [];
+  } catch(e){ opere = []; foto = []; }
+}
+
+/* ============ immagini ============ */
+async function compress(file, maxSide, quality){
+  let bmp;
+  try { bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }); }
+  catch(e){ try { bmp = await createImageBitmap(file); } catch(e2){ return { blob: file, w: 0, h: 0 }; } }
+  let { width: w, height: h } = bmp;
+  const sc = Math.min(1, maxSide / Math.max(w, h));
+  const W = Math.round(w * sc), H = Math.round(h * sc);
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  cv.getContext('2d').drawImage(bmp, 0, 0, W, H);
+  bmp.close && bmp.close();
+  const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', quality));
+  return { blob: blob || file, w: W, h: H };
+}
+function srcFor(rec){
+  if (rec.assetId) return '/_blob/' + rec.assetId;
+  if (rec.localKey){
+    if (urlCache.has(rec.localKey)) return urlCache.get(rec.localKey);
+    return '';
+  }
+  return '';
+}
+async function warmUrls(recs){
+  for (const r of recs){
+    if (!r.assetId && r.localKey && !urlCache.has(r.localKey)){
+      const b = await IDB.get('blobs', r.localKey);
+      if (b) urlCache.set(r.localKey, URL.createObjectURL(b));
+    }
+  }
+}
+async function blobOf(rec){
+  if (rec.localKey){
+    const b = await IDB.get('blobs', rec.localKey); if (b) return b;
+    const u = urlCache.get(rec.localKey);
+    if (u){ try { const r = await fetch(u); return await r.blob(); } catch(e){} }
+  }
+  if (rec.assetId){ try { const r = await fetch('/_blob/' + rec.assetId); return await r.blob(); } catch(e){} }
+  return null;
+}
+
+function scarica(blob, nome){
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = nome;
+  document.body.appendChild(a); a.click();
+  setTimeout(() => { try { URL.revokeObjectURL(a.href); a.remove(); } catch(e){} }, 4000);
+}
+
+/* ============ salvataggio in galleria ============ */
+async function toGallery(recs, baseName){
+  const files = [];
+  for (let i = 0; i < recs.length; i++){
+    const b = await blobOf(recs[i]);
+    if (b) files.push(new File([b], baseName + (recs.length > 1 ? '_' + String(i+1).padStart(2,'0') : '') + '.jpg', { type: 'image/jpeg' }));
+  }
+  if (!files.length){ toast('Nessuna foto da salvare'); return; }
+  try {
+    if (navigator.canShare && navigator.canShare({ files })){
+      await navigator.share({ files, title: baseName });
+      return;
+    }
+  } catch(e){ if (e && e.name === 'AbortError') return; }
+  for (const f of files){ scarica(f, f.name); }
+  toast(files.length > 1 ? 'Foto salvate nei download' : 'Foto salvata nei download');
+}
+
+/* ============ sincronizzazione ============ */
+function pendingCount(){
+  return opere.filter(o => !o.synced).length + foto.filter(f => !f.synced || !f.assetId).length;
+}
+async function initCloud(){
+  try { cloud.db = await claude.use('db'); } catch(e){ cloud.db = null; }
+  try { cloud.assets = await claude.use('assets'); } catch(e){ cloud.assets = null; }
+  try { cloud.downloads = await claude.use('downloads'); } catch(e){ cloud.downloads = null; }
+  cloud.ready = true;
+  render();
+  await pullRemote();
+  await sync(true);
+}
+async function pullRemote(){
+  if (!cloud.db) return;
+  try {
+    const so = await cloud.db.collection('opere').get();
+    const sf = await cloud.db.collection('foto').get();
+    let changed = false;
+    so.docs.forEach(d => { const v = d.data();
+      if (!opere.some(o => o.id === v.id)){ opere.push(Object.assign({}, v, { synced: true })); changed = true; } });
+    sf.docs.forEach(d => { const v = d.data();
+      if (!foto.some(f => f.id === v.id)){ foto.push(Object.assign({}, v, { synced: true })); changed = true; } });
+    if (changed){ await saveLocal(); await warmUrls(foto); render(); }
+  } catch(e){ console.warn('lettura remota', e); }
+}
+let syncing = false;
+async function sync(silent){
+  if (syncing) return; syncing = true;
+  try {
+    if (!cloud.db || !cloud.assets){ if (!silent) toast('Nessuna connessione, dati salvati sul telefono'); return; }
+    for (const o of opere){
+      if (o.base && o.base.localKey && !o.base.assetId){
+        const b = await IDB.get('blobs', o.base.localKey);
+        if (b){ try { const up = await cloud.assets.upload(b); o.base.assetId = up.id; o.synced = false; } catch(e){} }
+      }
+    }
+    for (const f of foto){
+      if (!f.assetId && f.localKey){
+        const b = await IDB.get('blobs', f.localKey);
+        if (b){ try { const up = await cloud.assets.upload(b); f.assetId = up.id; f.synced = false; } catch(e){} }
+      }
+    }
+    for (const o of opere){
+      if (!o.synced){ try { await cloud.db.doc('opere/' + o.id).set(stripO(o)); o.synced = true; } catch(e){} }
+    }
+    for (const f of foto){
+      if (!f.synced && f.assetId){ try { await cloud.db.doc('foto/' + f.id).set(stripF(f)); f.synced = true; } catch(e){} }
+    }
+    await saveLocal();
+    if (!silent) toast(pendingCount() ? 'Sincronizzazione parziale' : 'Tutto sincronizzato');
+    render();
+  } finally { syncing = false; }
+}
+function stripO(o){
+  return { id:o.id, sigla:o.sigla, nome:o.nome, luogo:o.luogo||'', note:o.note||'', ts:o.ts,
+    base:{ assetId:(o.base&&o.base.assetId)||'', w:(o.base&&o.base.w)||0, h:(o.base&&o.base.h)||0 },
+    grid:o.grid, celle:o.celle||{} };
+}
+function stripF(f){
+  return { id:f.id, operaId:f.operaId, cella:f.cella, assetId:f.assetId||'', nota:f.nota||'', ts:f.ts };
+}
+
+/* ============ griglia ============ */
+function defGrid(){ return { cols:6, rows:4, l:0, t:0, r:100, b:100 }; }
+function cellsOf(o){
+  const g = o.grid || defGrid(); const out = [];
+  const W = g.r - g.l, H = g.b - g.t;
+  for (let r = 0; r < g.rows; r++){
+    for (let c = 0; c < g.cols; c++){
+      out.push({
+        id: LETTERS[c] + (r+1),
+        left: g.l + c * W / g.cols, top: g.t + r * H / g.rows,
+        w: W / g.cols, h: H / g.rows
+      });
+    }
+  }
+  return out;
+}
+function fotoDi(operaId, cella){
+  return foto.filter(f => f.operaId === operaId && (cella == null || f.cella === cella))
+             .sort((a,b) => a.ts - b.ts);
+}
+function stageHTML(o, opts){
+  const op = opts || {};
+  const bsrc = o.base ? (o.base.assetId ? '/_blob/' + o.base.assetId : (urlCache.get(o.base.localKey) || '')) : '';
+  let h = '<div class="stage" id="stage"><img src="' + esc(bsrc) + '" alt="foto d\'insieme"><div class="cells">';
+  if (op.frameOnly){
+    const g = o.grid;
+    h += '<div class="frame" style="left:' + g.l + '%;top:' + g.t + '%;width:' + (g.r-g.l) + '%;height:' + (g.b-g.t) + '%"></div>';
+    cellsOf(o).forEach(c => {
+      h += '<div class="cell" style="left:' + c.left + '%;top:' + c.top + '%;width:' + c.w + '%;height:' + c.h + '%"></div>';
+    });
+  } else {
+    cellsOf(o).forEach(c => {
+      const n = fotoDi(o.id, c.id).length;
+      h += '<div class="cell' + (n ? ' has' : '') + '" data-cell="' + c.id + '" style="left:' + c.left + '%;top:' + c.top + '%;width:' + c.w + '%;height:' + c.h + '%">' +
+           '<span class="lab">' + c.id + '</span>' + (n ? '<span class="cnt">' + n + '</span>' : '') + '</div>';
+    });
+  }
+  return h + '</div></div>';
+}
+async function renderGridImage(o, maxSide){
+  const b = await blobOf(o.base || {});
+  if (!b) return null;
+  const bmp = await createImageBitmap(b);
+  const sc = Math.min(1, (maxSide || 2400) / Math.max(bmp.width, bmp.height));
+  const W = Math.round(bmp.width * sc), H = Math.round(bmp.height * sc);
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const x = cv.getContext('2d');
+  x.drawImage(bmp, 0, 0, W, H); bmp.close && bmp.close();
+  const g = o.grid, px = v => v / 100;
+  const X0 = px(g.l) * W, Y0 = px(g.t) * H, X1 = px(g.r) * W, Y1 = px(g.b) * H;
+  const lw = Math.max(2, Math.round(W / 700));
+  x.strokeStyle = '#00d2ff'; x.lineWidth = lw;
+  for (let c = 1; c < g.cols; c++){ const xx = X0 + c * (X1 - X0) / g.cols;
+    x.beginPath(); x.moveTo(xx, Y0); x.lineTo(xx, Y1); x.stroke(); }
+  for (let r = 1; r < g.rows; r++){ const yy = Y0 + r * (Y1 - Y0) / g.rows;
+    x.beginPath(); x.moveTo(X0, yy); x.lineTo(X1, yy); x.stroke(); }
+  x.lineWidth = lw * 2; x.strokeRect(X0, Y0, X1 - X0, Y1 - Y0);
+  const fs = Math.max(16, Math.round(Math.min((X1-X0)/g.cols, (Y1-Y0)/g.rows) * 0.3));
+  x.font = '700 ' + fs + 'px -apple-system,Segoe UI,Roboto,Arial,sans-serif';
+  x.textAlign = 'center'; x.textBaseline = 'middle';
+  cellsOf(o).forEach(c => {
+    const cx = px(c.left) * W + px(c.w) * W / 2, cy = px(c.top) * H + px(c.h) * H / 2;
+    const tw = x.measureText(c.id).width, pad = fs * 0.3;
+    x.fillStyle = 'rgba(0,0,0,.6)';
+    if (x.roundRect){ x.beginPath(); x.roundRect(cx - tw/2 - pad, cy - fs/2 - pad*0.6, tw + pad*2, fs + pad*1.2, pad*0.6); x.fill(); }
+    else x.fillRect(cx - tw/2 - pad, cy - fs/2 - pad*0.6, tw + pad*2, fs + pad*1.2);
+    x.fillStyle = '#fff'; x.fillText(c.id, cx, cy);
+  });
+  return await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.9));
+}
+
+/* ============ scelta file ============ */
+function askFiles(camera){
+  return new Promise(res => {
+    const inp = camera ? document.getElementById('pickcam') : document.getElementById('pickmulti');
+    inp.value = '';
+    let done = false;
+    const h = () => { if (done) return; done = true; const fs = Array.from(inp.files || []);
+      inp.removeEventListener('change', h); res(fs); };
+    inp.addEventListener('change', h);
+    setTimeout(() => { if (!done){ done = true; inp.removeEventListener('change', h); res([]); } }, 300000);
+    inp.click();
+  });
+}
+async function addPhotos(operaId, cella, camera){
+  const files = await askFiles(camera);
+  if (!files.length) return;
+  toast(files.length > 1 ? 'Importo ' + files.length + ' foto' : 'Importo la foto');
+  for (const f of files){
+    const c = await compress(f, 2400, 0.85);
+    const key = uid();
+    await IDB.put('blobs', key, c.blob);
+    urlCache.set(key, URL.createObjectURL(c.blob));
+    foto.push({ id: uid(), operaId: operaId, cella: cella, localKey: key, assetId: '', nota: '', ts: Date.now(), synced: false });
+  }
+  await saveLocal(); render(); sync(true);
+}
+async function createOpera(sigla, nome, luogo){
+  const files = await askFiles(false);
+  if (!files.length){ toast('Serve la foto d\'insieme'); return; }
+  const c = await compress(files[0], 2600, 0.86);
+  const key = uid();
+  await IDB.put('blobs', key, c.blob);
+  urlCache.set(key, URL.createObjectURL(c.blob));
+  const o = { id: uid(), sigla: sigla, nome: nome, luogo: luogo, note: '', ts: Date.now(),
+    base: { localKey: key, assetId: '', w: c.w, h: c.h }, grid: defGrid(), celle: {}, synced: false };
+  opere.push(o); await saveLocal();
+  view = { name: 'grid', id: o.id, setup: true }; render(); sync(true);
+}
+
+/* ============ esportazione ============ */
+async function exportZip(o){
+  toast('Preparo il pacchetto');
+  if (!window.JSZip){ toast('Componente di esportazione non caricato'); return; }
+  const zip = new JSZip();
+  const root = zip.folder('rilievo_' + (o.sigla || 'opera').replace(/[^\w]+/g, ''));
+  const base = await blobOf(o.base || {});
+  if (base) root.file('00_insieme.jpg', base);
+  const gi = await renderGridImage(o, 2600);
+  if (gi) root.file('00_insieme_con_griglia.jpg', gi);
+  const righe = [['opera','cella','file','nota_cella','nota_foto','data']];
+  for (const c of cellsOf(o)){
+    const fs = fotoDi(o.id, c.id);
+    if (!fs.length) continue;
+    const dir = root.folder(c.id);
+    for (let i = 0; i < fs.length; i++){
+      const b = await blobOf(fs[i]);
+      const nome = c.id + '_' + String(i+1).padStart(2,'0') + '.jpg';
+      if (b) dir.file(nome, b);
+      righe.push([o.sigla, c.id, c.id + '/' + nome, (o.celle && o.celle[c.id] && o.celle[c.id].nota) || '', fs[i].nota || '', itDateTime(fs[i].ts)]);
+    }
+  }
+  root.file('dati.json', JSON.stringify({ opera: stripO(o), foto: fotoDi(o.id).map(stripF) }, null, 2));
+  root.file('indice.csv', righe.map(r => r.map(v => '"' + String(v).replace(/"/g,'""') + '"').join(';')).join('\n'));
+  const out = await zip.generateAsync({ type: 'blob' });
+  const nome = 'rilievo_' + (o.sigla || 'opera').replace(/[^\w]+/g,'') + '.zip';
+  scarica(out, nome); toast('Pacchetto scaricato');
+}
+
+/* ============ viste ============ */
+function render(){
+  const v = view;
+  if (v.name === 'home') return renderHome();
+  const o = opere.find(x => x.id === v.id);
+  if (!o){ view = { name:'home' }; return renderHome(); }
+  if (v.name === 'grid') return renderGrid(o);
+  if (v.name === 'setup') return renderSetup(o);
+  renderHome();
+}
+function header(title, sub, back, actions){
+  return '<header>' + (back ? '<button class="iconbtn" data-act="back">&#8592;</button>' : '') +
+    '<div class="ttl">' + esc(title) + (sub ? '<span class="sub">' + esc(sub) + '</span>' : '') + '</div>' +
+    (actions || '') + '</header>';
+}
+function syncChip(){ return '<span class="badge okb">salvato sul telefono</span>'; }
+function renderHome(){
+  let h = header('Rilievo fessurativo', 'Studio Cariello', false,
+    '');
+  h += '<main>';
+  h += '<div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><b>Stato</b>' + syncChip() + '</div>' +
+       '<div class="muted" style="margin-top:6px">Tutto resta sul telefono, niente viene caricato in rete.</div>' +
+       '<div class="muted" style="margin-top:6px">Funziona senza campo. A fine rilievo usa "Esporta il pacchetto completo" e mandami il file.</div></div>';
+
+  if (!opere.length){
+    h += '<div class="empty"><div class="big">&#128247;</div><b>Nessuna opera</b><div class="muted">Crea la prima opera e parti dalla foto d\'insieme.</div></div>';
+  } else {
+    h += '<h2 style="font-size:15px;color:var(--ink2);margin:4px 0 10px">Opere</h2>';
+    opere.slice().sort((a,b) => b.ts - a.ts).forEach(o => {
+      const n = fotoDi(o.id).length;
+      const src = o.base ? (o.base.assetId ? '/_blob/' + o.base.assetId : (urlCache.get(o.base.localKey) || '')) : '';
+      h += '<div class="opera" data-act="open" data-id="' + o.id + '">' +
+        '<img class="th" src="' + esc(src) + '" alt="">' +
+        '<div style="min-width:0;flex:1"><div class="nm"><span class="sig">' + esc(o.sigla) + '</span>' + esc(o.nome) + '</div>' +
+        '<div class="muted">' + esc(o.luogo || '') + '</div>' +
+        '<div class="muted">' + n + ' foto di dettaglio &middot; ' + itDate(o.ts) + '</div></div>' +
+        '<div style="font-size:22px;color:var(--ink2)">&#8250;</div></div>';
+    });
+  }
+  if (opere.length) h += '<button class="btn ghost" data-act="wipe" style="color:var(--danger)">Elimina tutto l\'archivio</button>';
+  h += '</main><div class="bar"><button class="btn" data-act="nuova">+ Nuova opera</button></div>';
+  APP.innerHTML = h;
+}
+function renderGrid(o){
+  let h = header(o.sigla + ' ' + o.nome, o.luogo || '', true,
+    '<button class="iconbtn" data-act="setup">&#9881;</button>');
+  h += '<main>';
+  h += '<div class="card" style="padding:10px"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">' +
+       '<span class="muted">Tocca un riquadro per scattare</span>' + syncChip() + '</div>' +
+       stageHTML(o) + '</div>';
+  const tot = fotoDi(o.id).length;
+  const piene = cellsOf(o).filter(c => fotoDi(o.id, c.id).length).length;
+  h += '<div class="card"><div class="kv"><span>Riquadri con foto</span><b>' + piene + ' su ' + cellsOf(o).length + '</b></div>' +
+       '<div class="kv"><span>Foto di dettaglio</span><b>' + tot + '</b></div>' +
+       '<div class="kv"><span>Data rilievo</span><b>' + itDate(o.ts) + '</b></div></div>';
+  h += '<div class="card"><h2>Note sull\'opera</h2>' +
+       '<textarea id="noteop" placeholder="Quadro generale, fuori piombo, drenaggi, stato dei barbacani...">' + esc(o.note || '') + '</textarea></div>';
+  h += '<button class="btn sec" data-act="view-grid">Vedi la foto con la griglia</button>';
+  h += '<button class="btn sec" data-act="gallery-base">Salva la foto con griglia in galleria</button>';
+  h += '<button class="btn sec" data-act="export">Esporta il pacchetto completo</button>';
+  h += '<button class="btn ghost" data-act="del-opera">Elimina questa opera</button>';
+  h += '</main>';
+  APP.innerHTML = h;
+  const ta = document.getElementById('noteop');
+  if (ta) ta.addEventListener('change', async () => { o.note = ta.value; o.synced = false; await saveLocal(); sync(true); });
+}
+function renderSetup(o){
+  const g = o.grid;
+  let h = header('Griglia', o.sigla + ' ' + o.nome, true);
+  h += '<main><div class="card" style="padding:10px">' + stageHTML(o, { frameOnly: true }) + '</div>';
+  h += '<div class="card"><h2>Suddivisione</h2>' +
+    '<label class="fld"><span>Colonne: <b id="vc">' + g.cols + '</b></span><input type="range" id="rc" min="2" max="12" value="' + g.cols + '"></label>' +
+    '<label class="fld"><span>Righe: <b id="vr">' + g.rows + '</b></span><input type="range" id="rr" min="2" max="12" value="' + g.rows + '"></label>' +
+    '<div class="muted" style="margin-top:8px">Consiglio: una colonna per campata di finestre e una riga per piano, così i riquadri coincidono con riferimenti reali.</div></div>';
+  h += '<div class="card"><h2>Area inquadrata</h2><div class="muted">Restringi la griglia alla sola opera, lasciando fuori cielo, strada e vegetazione.</div>' +
+    '<label class="fld"><span>Margine sinistro: <b id="vl">' + g.l + '</b>%</span><input type="range" id="rl" min="0" max="45" value="' + g.l + '"></label>' +
+    '<label class="fld"><span>Margine destro: <b id="vrr">' + (100 - g.r) + '</b>%</span><input type="range" id="rr2" min="0" max="45" value="' + (100 - g.r) + '"></label>' +
+    '<label class="fld"><span>Margine alto: <b id="vt">' + g.t + '</b>%</span><input type="range" id="rt" min="0" max="45" value="' + g.t + '"></label>' +
+    '<label class="fld"><span>Margine basso: <b id="vb">' + (100 - g.b) + '</b>%</span><input type="range" id="rb" min="0" max="45" value="' + (100 - g.b) + '"></label></div>';
+  h += '<div class="card"><h2>Dati dell\'opera</h2>' +
+    '<label class="fld"><span>Sigla</span><input type="text" id="fsig" value="' + esc(o.sigla) + '"></label>' +
+    '<label class="fld"><span>Denominazione</span><input type="text" id="fnom" value="' + esc(o.nome) + '"></label>' +
+    '<label class="fld"><span>Luogo</span><input type="text" id="flug" value="' + esc(o.luogo || '') + '"></label></div>';
+  h += '<button class="btn" data-act="save-setup">Salva e torna alla griglia</button>';
+  h += '<button class="btn sec" data-act="replace-base">Sostituisci la foto d\'insieme</button></main>';
+  APP.innerHTML = h;
+  const live = () => {
+    o.grid = { cols: +document.getElementById('rc').value, rows: +document.getElementById('rr').value,
+      l: +document.getElementById('rl').value, t: +document.getElementById('rt').value,
+      r: 100 - (+document.getElementById('rr2').value), b: 100 - (+document.getElementById('rb').value) };
+    document.getElementById('vc').textContent = o.grid.cols;
+    document.getElementById('vr').textContent = o.grid.rows;
+    document.getElementById('vl').textContent = o.grid.l;
+    document.getElementById('vrr').textContent = 100 - o.grid.r;
+    document.getElementById('vt').textContent = o.grid.t;
+    document.getElementById('vb').textContent = 100 - o.grid.b;
+    const st = document.querySelector('.cells');
+    if (st){
+      let s = '<div class="frame" style="left:' + o.grid.l + '%;top:' + o.grid.t + '%;width:' + (o.grid.r-o.grid.l) + '%;height:' + (o.grid.b-o.grid.t) + '%"></div>';
+      cellsOf(o).forEach(c => { s += '<div class="cell" style="left:' + c.left + '%;top:' + c.top + '%;width:' + c.w + '%;height:' + c.h + '%"></div>'; });
+      st.innerHTML = s;
+    }
+  };
+  ['rc','rr','rl','rr2','rt','rb'].forEach(id => document.getElementById(id).addEventListener('input', live));
+}
+function openCell(o, cellId){
+  const fs = fotoDi(o.id, cellId);
+  const nota = (o.celle && o.celle[cellId] && o.celle[cellId].nota) || '';
+  let h = '<div class="sheet" id="sheet"><div class="inner">' +
+    '<div style="display:flex;align-items:center;gap:10px"><h3 style="flex:1">Riquadro ' + esc(cellId) + '</h3>' +
+    '<button class="iconbtn" data-act="close-sheet">&#10005;</button></div>' +
+    '<div class="muted">' + esc(o.sigla + ' ' + o.nome) + ' &middot; ' + fs.length + ' foto</div>' +
+    (camAllowed()
+      ? '<button class="btn" data-act="shot" data-cell="' + esc(cellId) + '">&#128247; Apri la fotocamera</button>' +
+        '<button class="btn sec" data-act="pickg" data-cell="' + esc(cellId) + '">Aggiungi foto già scattate</button>'
+      : '<button class="btn" data-act="pickg" data-cell="' + esc(cellId) + '">&#10133; Aggiungi le foto appena scattate</button>' +
+        '<div class="muted" style="margin-top:8px">Scatta con la fotocamera del telefono, anche più foto di seguito, poi tocca qui e selezionale: restano nel rullino e finiscono in questo riquadro.</div>' +
+        '');
+  if (fs.length){
+    h += '<div class="thumbs">';
+    fs.forEach((f, i) => {
+      const s = f.assetId ? '/_blob/' + f.assetId : (urlCache.get(f.localKey) || '');
+      h += '<div class="thumb"><img src="' + esc(s) + '" alt="">' +
+           '<button class="x" data-act="del-foto" data-fid="' + f.id + '">&#10005;</button>' +
+           (f.assetId ? '' : '<span class="pend">in coda</span>') + '</div>';
+    });
+    h += '</div>';
+    h += '<button class="btn sec" data-act="gallery-cell" data-cell="' + esc(cellId) + '">Salva queste foto in galleria</button>';
+  }
+  h += '<label class="fld"><span>Descrizione della lesione in ' + esc(cellId) + '</span>' +
+       '<textarea id="notacella" placeholder="Andamento, ampiezza in mm, passante o superficiale, quota...">' + esc(nota) + '</textarea></label>';
+  h += '<button class="btn sec" data-act="close-sheet">Chiudi</button></div></div>';
+  const d = document.createElement('div'); d.innerHTML = h;
+  document.body.appendChild(d.firstChild);
+  const ta = document.getElementById('notacella');
+  ta.addEventListener('change', async () => {
+    o.celle = o.celle || {}; o.celle[cellId] = { nota: ta.value }; o.synced = false;
+    await saveLocal(); sync(true);
+  });
+}
+function closeSheet(){ const s = document.getElementById('sheet'); if (s) s.remove(); }
+function openNuova(){
+  let h = '<div class="sheet" id="sheet"><div class="inner">' +
+    '<div style="display:flex;align-items:center;gap:10px"><h3 style="flex:1">Nuova opera</h3>' +
+    '<button class="iconbtn" data-act="close-sheet">&#10005;</button></div>' +
+    '<label class="fld"><span>Sigla</span><input type="text" id="nsig" placeholder="F, M1, M2..." value=""></label>' +
+    '<label class="fld"><span>Denominazione</span><input type="text" id="nnom" placeholder="Facciata su strada, Muro di sostegno a monte..."></label>' +
+    '<label class="fld"><span>Luogo</span><input type="text" id="nlug" placeholder="Via, civico, Comune"></label>' +
+    '<div class="muted" style="margin-top:12px">Poi scegli la foto d\'insieme: scattala prima con la fotocamera del telefono, così resta anche nella tua galleria.</div>' +
+    '<button class="btn" data-act="crea">Scegli la foto d\'insieme</button>' +
+    '<button class="btn sec" data-act="close-sheet">Annulla</button></div></div>';
+  const d = document.createElement('div'); d.innerHTML = h;
+  document.body.appendChild(d.firstChild);
+}
+
+
+
+
+function ask(titolo, testo, etichetta, pericolo){
+  return new Promise(res => {
+    const w = document.createElement('div');
+    w.className = 'sheet';
+    w.innerHTML = '<div class="inner"><h3>' + esc(titolo) + '</h3>' +
+      '<div class="muted" style="margin-top:6px">' + esc(testo) + '</div>' +
+      '<button class="btn' + (pericolo ? ' dangerfull' : '') + '" data-ask="si">' + esc(etichetta) + '</button>' +
+      '<button class="btn sec" data-ask="no">Annulla</button></div>';
+    document.body.appendChild(w);
+    const fine = v => { try { w.remove(); } catch(e){} res(v); };
+    w.querySelector('[data-ask="si"]').addEventListener('click', e => { e.stopPropagation(); fine(true); });
+    w.querySelector('[data-ask="no"]').addEventListener('click', e => { e.stopPropagation(); fine(false); });
+    w.addEventListener('click', e => { if (e.target === w) fine(false); });
+  });
+}
+
+
+function inIframe(){ try { return window.top !== window.self; } catch(e){ return true; } }
+function camAllowed(){
+  try { if (document.featurePolicy && document.featurePolicy.allowsFeature) return document.featurePolicy.allowsFeature('camera'); } catch(e){}
+  return !inIframe();
+}
+function openFull(){
+  let w = null;
+  try { w = window.open(location.href, '_blank'); } catch(e){}
+  if (!w) showAddress();
+}
+function showAddress(){
+  closeSheet();
+  const u = location.href;
+  const h = '<div class="sheet" id="sheet"><div class="inner">' +
+    '<div style="display:flex;align-items:center;gap:10px"><h3 style="flex:1">Apri l\'app in Chrome</h3>' +
+    '<button class="iconbtn" data-act="close-sheet">&#10005;</button></div>' +
+    '<div class="muted">La cornice di Claude blocca sia la fotocamera sia l\'apertura di una scheda nuova. Copia questo indirizzo e incollalo nella barra di Chrome: li la fotocamera funziona e puoi aggiungere l\'app alla schermata Home.</div>' +
+    '<label class="fld"><span>Indirizzo dell\'app</span><input type="text" id="addr" readonly value="' + esc(u) + '"></label>' +
+    '<button class="btn" data-act="copy-addr">Copia l\'indirizzo</button>' +
+    '<a class="btn sec" href="' + esc(u) + '" target="_blank" rel="noopener" style="text-decoration:none">Prova ad aprirlo da qui</a>' +
+    '<button class="btn ghost" data-act="close-sheet">Chiudi</button></div></div>';
+  const d = document.createElement('div'); d.innerHTML = h;
+  document.body.appendChild(d.firstChild);
+}
+async function copyAddr(){
+  const i = document.getElementById('addr'); if (!i) return;
+  i.focus(); i.select(); i.setSelectionRange(0, 99999);
+  let ok = false;
+  try { await navigator.clipboard.writeText(i.value); ok = true; } catch(e){}
+  if (!ok){ try { ok = document.execCommand('copy'); } catch(e){} }
+  toast(ok ? 'Indirizzo copiato' : 'Tienilo premuto e scegli Copia');
+}
+
+/* ============ fotocamera interna ============ */
+let cam = { stream:null, track:null, icap:null, opera:null, cella:null, nuove:[], toGal:false };
+function camHTML(o, cella){
+  return '<div class="cam" id="cam">' +
+    '<video id="camvid" autoplay playsinline muted></video>' +
+    '<div class="top"><span class="rq">' + esc(cella) + '</span>' +
+    '<span class="nm">' + esc(o.sigla + ' ' + o.nome) + '</span>' +
+    '<button class="close" data-act="cam-close">&#10005;</button></div>' +
+    '<div class="bot"><div class="side"><label class="sw"><input type="checkbox" id="camgal"' + (cam.toGal ? ' checked' : '') + '><span>galleria</span></label></div>' +
+    '<button class="shut" data-act="cam-shot" aria-label="scatta"></button>' +
+    '<div class="side" id="camside"><span class="cnt2" id="camcnt">0</span></div></div>' +
+    '<div class="msg hidden" id="cammsg"></div></div>';
+}
+async function openCamera(operaId, cella){
+  const o = opere.find(x => x.id === operaId); if (!o) return;
+  closeSheet();
+  cam.opera = operaId; cam.cella = cella; cam.nuove = [];
+  try { cam.toGal = !!(await IDB.get('kv','optGal')); } catch(e){}
+  const d = document.createElement('div'); d.innerHTML = camHTML(o, cella);
+  document.body.appendChild(d.firstChild);
+  const v = document.getElementById('camvid');
+  try {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('nosupport');
+    const st = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: 'environment' }, width: { ideal: 3840 }, height: { ideal: 2160 } },
+      audio: false });
+    cam.stream = st; v.srcObject = st;
+    cam.track = st.getVideoTracks()[0];
+    if (window.ImageCapture){ try { cam.icap = new ImageCapture(cam.track); } catch(e){ cam.icap = null; } }
+  } catch(e){
+    const m = document.getElementById('cammsg');
+    if (m){
+      m.classList.remove('hidden');
+      m.innerHTML = '<div style="max-width:340px;margin:0 auto">' +
+        '<b style="font-size:17px">La fotocamera è bloccata qui dentro</b><br><br>' +
+        'Concedi il permesso della fotocamera e riprova, oppure scatta con la fotocamera del telefono e aggiungi le foto al riquadro.<br>' +
+        '<button class="btn sec" data-act="cam-fallback">Scatta con la fotocamera del telefono</button>' +
+        '<button class="btn sec" data-act="cam-close">Chiudi</button></div>';
+    }
+  }
+}
+function closeCamera(){
+  if (cam.stream){ cam.stream.getTracks().forEach(t => { try { t.stop(); } catch(e){} }); }
+  cam.stream = null; cam.track = null; cam.icap = null;
+  const c = document.getElementById('cam'); if (c) c.remove();
+}
+async function camShoot(){
+  const v = document.getElementById('camvid');
+  let raw = null;
+  if (cam.icap){ try { raw = await cam.icap.takePhoto(); } catch(e){ raw = null; } }
+  if (!raw && v && v.videoWidth){
+    const cv = document.createElement('canvas'); cv.width = v.videoWidth; cv.height = v.videoHeight;
+    cv.getContext('2d').drawImage(v, 0, 0);
+    raw = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.92));
+  }
+  if (!raw){ toast('Scatto non riuscito'); return; }
+  const c = await compress(raw, 2400, 0.85);
+  const key = uid();
+  await IDB.put('blobs', key, c.blob);
+  const url = URL.createObjectURL(c.blob);
+  urlCache.set(key, url);
+  const rec = { id: uid(), operaId: cam.opera, cella: cam.cella, localKey: key, assetId: '', nota: '', ts: Date.now(), synced: false };
+  foto.push(rec); cam.nuove.push(rec);
+  await saveLocal();
+  const side = document.getElementById('camside');
+  if (side) side.innerHTML = '<img src="' + esc(url) + '" alt=""><span class="cnt2">' + fotoDi(cam.opera, cam.cella).length + '</span>';
+  if (navigator.vibrate) { try { navigator.vibrate(30); } catch(e){} }
+  sync(true);
+}
+async function camFinish(){
+  const nuove = cam.nuove.slice();
+  const o = opere.find(x => x.id === cam.opera);
+  const cella = cam.cella;
+  const gal = (document.getElementById('camgal') || {}).checked;
+  cam.toGal = !!gal; try { await IDB.put('kv','optGal', cam.toGal); } catch(e){}
+  closeCamera();
+  render();
+  if (gal && nuove.length){ await toGallery(nuove, (o ? o.sigla : 'foto') + '_' + cella); }
+  if (o) openCell(o, cella);
+}
+
+
+/* ============ visualizzatore ============ */
+let viewZoom = 1;
+async function openViewer(o){
+  toast('Preparo l\'immagine');
+  const b = await renderGridImage(o, 2600);
+  if (!b){ toast('Foto d\'insieme non disponibile'); return; }
+  const u = URL.createObjectURL(b);
+  viewZoom = 1;
+  const h = '<div class="viewer" id="viewer">' +
+    '<div class="vtop"><span class="vnm">' + esc(o.sigla + ' ' + o.nome) + '</span>' +
+    '<button class="close" data-act="view-zoom">&#128269;</button>' +
+    '<button class="close" data-act="view-close">&#10005;</button></div>' +
+    '<div class="vwrap" id="vwrap"><img id="vimg" src="' + esc(u) + '" alt="foto con griglia"></div>' +
+    '<div class="vbot"><button class="btn sec" data-act="gallery-base" style="margin:0">Salva in galleria</button></div></div>';
+  const d = document.createElement('div'); d.innerHTML = h;
+  document.body.appendChild(d.firstChild);
+}
+function viewZoomToggle(){
+  const i = document.getElementById('vimg'); const w = document.getElementById('vwrap');
+  if (!i || !w) return;
+  viewZoom = viewZoom >= 3 ? 1 : viewZoom + 1;
+  if (viewZoom > 1){
+    i.style.width = (viewZoom * 100) + '%'; i.style.height = 'auto';
+    i.style.maxWidth = 'none'; i.style.objectFit = 'fill';
+  } else {
+    i.style.width = '100%'; i.style.height = '100%';
+    i.style.maxWidth = '100%'; i.style.objectFit = 'contain';
+  }
+  if (viewZoom > 1){ w.scrollLeft = (w.scrollWidth - w.clientWidth) / 2; w.scrollTop = (w.scrollHeight - w.clientHeight) / 2; }
+}
+async function replaceBase(o){
+  const files = await askFiles(false);
+  if (!files.length) return;
+  toast('Aggiorno la foto d\'insieme');
+  const c = await compress(files[0], 2600, 0.86);
+  const key = uid();
+  await IDB.put('blobs', key, c.blob);
+  urlCache.set(key, URL.createObjectURL(c.blob));
+  if (o.base && o.base.localKey){ try { await IDB.del('blobs', o.base.localKey); } catch(e){} }
+  o.base = { localKey: key, assetId: '', w: c.w, h: c.h };
+  o.synced = false;
+  await saveLocal(); render(); sync(true);
+}
+async function wipeAll(){
+  if (!(await ask('Elimino tutto l\'archivio?', 'Vengono cancellate tutte le opere e tutte le foto, anche quelle già caricate. Non si torna indietro.', 'Elimina tutto', true))) return;
+  if (!(await ask('Confermi?', 'Ultima verifica prima della cancellazione completa.', 'Sì, cancella', true))) return;
+  for (const f of foto){
+    if (f.localKey){ try { await IDB.del('blobs', f.localKey); } catch(e){} }
+    if (cloud.db && f.synced){ try { await cloud.db.doc('foto/' + f.id).delete(); } catch(e){} }
+  }
+  for (const o of opere){
+    if (o.base && o.base.localKey){ try { await IDB.del('blobs', o.base.localKey); } catch(e){} }
+    if (cloud.db && o.synced){ try { await cloud.db.doc('opere/' + o.id).delete(); } catch(e){} }
+  }
+  opere = []; foto = []; urlCache.clear();
+  await saveLocal(); view = { name: 'home' }; render();
+  toast('Archivio svuotato');
+}
+
+/* ============ eventi ============ */
+document.addEventListener('click', async (ev) => {
+  const cellEl = ev.target.closest('.cell[data-cell]');
+  const t = ev.target.closest('[data-act]');
+  if (!t && cellEl && view.name === 'grid'){
+    const o = opere.find(x => x.id === view.id);
+    if (o) openCell(o, cellEl.getAttribute('data-cell'));
+    return;
+  }
+  if (!t) return;
+  const act = t.getAttribute('data-act');
+  const o = opere.find(x => x.id === view.id);
+
+  if (act === 'back'){ view = (view.name === 'setup') ? { name:'grid', id:view.id } : { name:'home' }; render(); }
+  else if (act === 'sync'){ toast('Sincronizzo'); await sync(); }
+  else if (act === 'open'){ view = { name:'grid', id:t.getAttribute('data-id') }; render(); }
+  else if (act === 'nuova'){ openNuova(); }
+  else if (act === 'close-sheet'){ closeSheet(); if (view.name === 'grid') render(); }
+  else if (act === 'crea'){
+    const sig = (document.getElementById('nsig').value || '').trim().toUpperCase();
+    const nom = (document.getElementById('nnom').value || '').trim();
+    const lug = (document.getElementById('nlug').value || '').trim();
+    const auto = 'OP' + (opere.length + 1);
+    closeSheet();
+    await createOpera(sig || auto, nom || 'Opera ' + (sig || auto), lug);
+  }
+  else if (act === 'setup'){ view = { name:'setup', id:view.id }; render(); }
+  else if (act === 'save-setup'){
+    if (o){
+      o.sigla = (document.getElementById('fsig').value || o.sigla).trim().toUpperCase();
+      o.nome  = (document.getElementById('fnom').value || o.nome).trim();
+      o.luogo = (document.getElementById('flug').value || '').trim();
+      o.synced = false; await saveLocal(); sync(true);
+    }
+    view = { name:'grid', id:view.id }; render();
+  }
+  else if (act === 'shot'){ await openCamera(view.id, t.getAttribute('data-cell')); }
+  else if (act === 'open-full'){ openFull(); }
+  else if (act === 'copy-addr'){ await copyAddr(); }
+  else if (act === 'view-grid'){ if (o) await openViewer(o); }
+  else if (act === 'view-close'){ const v = document.getElementById('viewer'); if (v) v.remove(); }
+  else if (act === 'view-zoom'){ viewZoomToggle(); }
+  else if (act === 'replace-base'){ if (o) await replaceBase(o); }
+  else if (act === 'wipe'){ await wipeAll(); }
+  else if (act === 'cam-shot'){ await camShoot(); }
+  else if (act === 'cam-close'){ await camFinish(); }
+  else if (act === 'cam-fallback'){
+    const c = cam.cella; closeCamera();
+    await addPhotos(view.id, c, true);
+    const oo = opere.find(x => x.id === view.id); if (oo) openCell(oo, c);
+  }
+  else if (act === 'pickg'){ const c = t.getAttribute('data-cell'); closeSheet();
+    await addPhotos(view.id, c, false); const oo = opere.find(x => x.id === view.id); if (oo) openCell(oo, c); }
+  else if (act === 'del-foto'){
+    const id = t.getAttribute('data-fid');
+    const f = foto.find(x => x.id === id);
+    if (f && await ask('Elimino la foto?', 'Viene tolta dal riquadro ' + f.cella + '.', 'Elimina', true)){
+      if (f.localKey) await IDB.del('blobs', f.localKey);
+      if (cloud.db && f.synced){ try { await cloud.db.doc('foto/' + f.id).delete(); } catch(e){} }
+      foto = foto.filter(x => x.id !== id);
+      await saveLocal();
+      const cell = f.cella; closeSheet(); render();
+      const oo = opere.find(x => x.id === view.id); if (oo) openCell(oo, cell);
+    }
+  }
+  else if (act === 'gallery-cell'){
+    const c = t.getAttribute('data-cell');
+    const oo = opere.find(x => x.id === view.id);
+    await toGallery(fotoDi(view.id, c), (oo ? oo.sigla : '') + '_' + c);
+  }
+  else if (act === 'gallery-base'){
+    if (!o) return;
+    toast('Preparo l\'immagine');
+    const b = await renderGridImage(o, 2600);
+    if (!b){ toast('Foto d\'insieme non disponibile'); return; }
+    const f = new File([b], o.sigla + '_insieme_griglia.jpg', { type: 'image/jpeg' });
+    try {
+      if (navigator.canShare && navigator.canShare({ files: [f] })){ await navigator.share({ files: [f] }); return; }
+    } catch(e){ if (e && e.name === 'AbortError') return; }
+    scarica(f, f.name); toast('Immagine salvata nei download');
+  }
+  else if (act === 'export'){ if (o) await exportZip(o); }
+  else if (act === 'del-opera'){
+    if (!o) return;
+    if (!(await ask('Elimino ' + o.sigla + '?', 'Vengono cancellate anche tutte le foto di questa opera.', 'Elimina', true))) return;
+    for (const f of fotoDi(o.id)){
+      if (f.localKey) await IDB.del('blobs', f.localKey);
+      if (cloud.db && f.synced){ try { await cloud.db.doc('foto/' + f.id).delete(); } catch(e){} }
+    }
+    if (o.base && o.base.localKey) await IDB.del('blobs', o.base.localKey);
+    if (cloud.db && o.synced){ try { await cloud.db.doc('opere/' + o.id).delete(); } catch(e){} }
+    foto = foto.filter(f => f.operaId !== o.id);
+    opere = opere.filter(x => x.id !== o.id);
+    await saveLocal(); view = { name:'home' }; render();
+  }
+});
+window.addEventListener('online', () => sync(true));
+
+/* ============ avvio ============ */
+(async function start(){
+  await loadLocal();
+  if (window.__SEED) window.__SEED();
+  await warmUrls(foto);
+  for (const o of opere){ if (o.base && o.base.localKey && !urlCache.has(o.base.localKey)){
+    const b = await IDB.get('blobs', o.base.localKey); if (b) urlCache.set(o.base.localKey, URL.createObjectURL(b)); } }
+  render();
+  initCloud();
+})();
+</script>
+</body>
+</html>
